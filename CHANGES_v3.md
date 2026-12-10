@@ -3,6 +3,19 @@
 
 # COVTL Console v3 — Change Record
 
+## v3.1.15 — 2026-12-11
+
+- Version pin release: covtl-synth 1.2.7 (tongue-root effective-root trace
+  TRX/TRY, TS activation policy `ts_activation`, R4 ramp ortho, m01
+  recalibration, full 5-speaker baseline matrix re-armed — junction
+  feat/junction-2026-12-10) and covtl-sandhi 0.1.2 (documentation release:
+  0.1.1 content, number raised for PyPI immutability).
+- `tests/test_packaging.py` pin literals aligned with the new pins (they
+  still froze `covtl-synth==1.2.3`, the single cause of the red `tests`
+  CI jobs since 3.1.14 shipped).
+- Commits accumulated on `main` since 3.1.14: `db8ea9a` (smoke log),
+  `09e6214` (docs(api): /api/compile and /api/synthesize in OpenAPI).
+
 ## v3.1.14 — 2026-11-26 (supersedes 3.1.13: its metadata required covtl-synth==1.2.3)
 
 - Version pin release: covtl-synth 1.2.4 (polar display v6/v7 — branchement on the full departure vowel, cos^2 leg sampling, mirrored release-leg phase; soft rectification of closing VV arcs, audit C), docs campaign sync-audit-2026-11-23, didactic manual 2nd edition.
