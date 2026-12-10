@@ -65,7 +65,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Single source of truth for the bridge version (audit §1/N5: the
 # literals had drifted to 3.0.0 while the package is 3.1.0).
@@ -896,41 +896,88 @@ class GuardRequest(BaseModel):
 
 
 class CompileRequest(BaseModel):
-    text: str                            # phonetic SAMPA (syllable blocks)
-    lang: str = "en"
-    timings: Dict[str, float] = {}
-    guard_policy: str = "warn"
-    expressive: bool = False             # accepted for key symmetry; breath via '%'
-    sandhi: str = "off"                  # accepted for symmetry; SAMPA has no
-    sandhi_mode: str = "g2p"             #   orthography — a level yields a warning
-    display_schwa_route: bool = False    # polar display toggle (schwa audit
-                                         # 2026-11-24): routed dep→@→arr legs in
-                                         # the .polar plane; default OFF = legacy
-                                         # direct arc. Display-only — never audio.
+    """Body of `POST /api/compile` — syllable-block compiler.
+
+    Takes a phonetic SAMPA string (syllable blocks, e.g. `bea.ba`) and
+    returns the full symbolic plan: anchors, blocks, nodes, metrics,
+    per-segment preview cards and polar trajectories — no audio, no VTL
+    run.
+    """
+    text: str = Field(                   # phonetic SAMPA (syllable blocks)
+        description="Phonetic source, SAMPA syllable blocks "
+                    "(e.g. 'bea.ba'). '%' marks a breath.")
+    lang: str = Field("en", description="Language code (prosody timings).")
+    timings: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Timing overrides (tcons/tvoy/tpause/tpauseLong, ms); "
+                    "defaults come from the language profile.")
+    guard_policy: str = Field(
+        "warn", description="'warn' lists rejected symbols; 'error' "
+                            "rejects the request with 422.")
+    expressive: bool = Field(
+        False, description="Accepted for key symmetry; breath goes via '%'.")
+    sandhi: str = Field(
+        "off", description="Accepted for symmetry; SAMPA carries no "
+                           "orthography — any level yields a warning.")
+    sandhi_mode: str = Field(
+        "g2p", description="Sandhi gateway implementation (see /api/preview).")
+    display_schwa_route: bool = Field(
+        False, description="Polar display toggle (schwa audit 2026-11-24): "
+                           "routed dep→@→arr legs in the .polar plane; "
+                           "default OFF = legacy direct arc. Display-only — "
+                           "never audio.")
 
 
 class SynthRequest(BaseModel):
-    text: str
-    mode: str = "ortho"                  # 'ortho' → use_g2p=True
-    lang: str = "en"
-    speaker: str = "jd3"
-    expressive: bool = False
-    phonation: str = "normal"            # normal | breathy | creaky | whisper
-    f0: Optional[float] = None
-    timings: Dict[str, float] = {}
-    engine: str = "syl"
-    ortho: bool = True
-    outputMode: str = "audio"            # audio | sagittal | polar — audio-only default
-    guardPolicy: Optional[str] = None
-    outputDir: str = "out"
-    label: Optional[str] = None
-    exports: bool = True                 # keep tract/polar/txt offered as downloads
-    sandhi: str = "off"                  # cross-word sandhi level (covtl-sandhi)
-    sandhi_mode: str = "g2p"
-    display_schwa_route: bool = False    # polar display toggle (schwa audit
-                                         # 2026-11-24): routed dep→@→arr legs in
-                                         # the .polar plane; default OFF = legacy
-                                         # direct arc. Display-only — never audio.
+    """Body of `POST /api/synthesize` — creates an async synthesis job.
+
+    Returns a `job_id` immediately; poll `GET /api/job/{job_id}` for the
+    state and `GET /api/job/{job_id}/files/{name}` for the artifacts
+    (wav, tract, polar, txt). Identical parameters hit the synth cache
+    (`cached: true`).
+    """
+    text: str = Field(
+        description="Source text: orthography when mode='ortho' "
+                    "(G2P applied), phonetic SAMPA when mode='phonetic'.")
+    mode: str = Field(
+        "ortho", description="'ortho' → G2P text→SAMPA; 'phonetic' → SAMPA "
+                             "passed through (guard only).")
+    lang: str = Field("en", description="Language code (G2P + prosody).")
+    speaker: str = Field(
+        "jd3", description="Registered speaker id (see /api/speakers).")
+    expressive: bool = Field(
+        False, description="Expressive prosody variant.")
+    phonation: str = Field(
+        "normal", description="Glottal source: normal | breathy | creaky | "
+                              "whisper (engine ≥ 1.2.0).")
+    f0: Optional[float] = Field(
+        None, description="Base F0 in Hz; None = speaker default.")
+    timings: Dict[str, float] = Field(
+        default_factory=dict,
+        description="Timing overrides (tcons/tvoy/tpause/tpauseLong, ms).")
+    engine: str = Field("syl", description="Synthesis engine ('syl').")
+    ortho: bool = Field(True, description="Orthography passthrough flag.")
+    outputMode: str = Field(
+        "audio", description="audio | sagittal | polar — artifacts offered "
+                             "as downloads.")
+    guardPolicy: Optional[str] = Field(
+        None, description="None/'warn' lists rejected SAMPA symbols; "
+                          "'error' rejects the request with 422.")
+    outputDir: str = Field("out", description="Relative output directory.")
+    label: Optional[str] = Field(
+        None, description="Free label for the job (sanitized).")
+    exports: bool = Field(
+        True, description="Keep tract/polar/txt offered as downloads.")
+    sandhi: str = Field(
+        "off", description="Cross-word sandhi level (covtl-sandhi): "
+                           "off | minimal | standard | careful.")
+    sandhi_mode: str = Field(
+        "g2p", description="Sandhi gateway: g2p | post | pre.")
+    display_schwa_route: bool = Field(
+        False, description="Polar display toggle (schwa audit 2026-11-24): "
+                           "routed dep→@→arr legs in the .polar plane; "
+                           "default OFF = legacy direct arc. Display-only — "
+                           "never audio.")
 
 
 # ──────────────────────────────────────────────────────────────────────
@@ -1397,8 +1444,30 @@ def preview_sampa(req: GuardRequest) -> Dict[str, Any]:
 # user can iterate on syllable blocks the way the eml dashboard compiles
 # expression blocks (metric tiles → string → clickable block tree).
 # ──────────────────────────────────────────────────────────────────────
-@app.post("/api/compile")
+@app.post("/api/compile", tags=["compile"],
+          responses={
+              422: {"description": "invalid input (empty source) or "
+                                   "rejected symbols under guard_policy='error'"},
+              500: {"description": "StructureDrift — syllable-block walk "
+                                   "failed consistency checks"},
+              503: {"description": "backend unavailable — covtl-pipeline "
+                                   "(vtl_synth) not installed (demo mode)"},
+          })
 def compile_blocks(req: CompileRequest) -> Dict[str, Any]:
+    """Compile SAMPA syllable blocks into the symbolic plan (no audio).
+
+    Runs the engine's syltraj walk on the phonetic source and returns:
+    `anchors` (segment boundary times), `blocks` (per-syllable events),
+    `nodes`, `metrics`, `segments_preview` (clickable segment cards with
+    tile notation `FROM · CONSONANTS · TO`), `polar` (vocalic +
+    consonantal trajectories aligned on the same timeline) and `targets`
+    (per-phoneme polar coordinates for the block cards).
+
+    Deterministic — identical requests are served from an LRU cache
+    (`cache: true`). Sandhi levels are accepted for symmetry but ignored
+    with an honest warning: the cross-word level acts at the text→SAMPA
+    stage (`/api/preview`, `/api/synthesize`), not on SAMPA blocks.
+    """
     if not LIVE:
         return api_error(503, "BackendUnavailable",
                          "vtl_synth not installed — the syllable compiler needs the "
@@ -1545,8 +1614,26 @@ def _prune_jobs() -> None:
         JOBS.pop(terminal.pop(0), None)
 
 
-@app.post("/api/synthesize")
+@app.post("/api/synthesize", tags=["synthesis"],
+          responses={
+              422: {"description": "request rejected by the guard "
+                                   "(guardPolicy='error' with rejected SAMPA "
+                                   "symbols) or by the N1/N2/N3 pre-flight "
+                                   "(bound limits, unknown speaker, unsafe "
+                                   "label)"},
+              503: {"description": "backend unavailable — covtl-pipeline "
+                                   "(vtl_synth) not installed (demo mode)"},
+          })
 def synthesize(req: SynthRequest) -> Dict[str, Any]:
+    """Create an async synthesis job and return its `job_id`.
+
+    The job runs out-of-process against the engine (VocalTractLab via
+    covtl-pipeline); poll `GET /api/job/{job_id}` for `state` and
+    artifacts. Identical parameter sets hit `SYNTH_CACHE` and return the
+    finished job with `cached: true` (artifact files must still exist on
+    disk). Guard validation and the pre-flight checks (bounds, speaker
+    registry, label safety) run on every path — fresh or cached.
+    """
     if not LIVE:
         return api_error(503, "BackendUnavailable",
                          "vtl_synth not installed — run the console in demo mode "
