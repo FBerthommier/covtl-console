@@ -20,25 +20,41 @@
   — unzip, `chmod +x covtl-console`, run. Video modes (sagittal/polar
   MP4) are bundled, matching the Windows build.
 
-**Pre-release install from TestPyPI (Python 3.9+)** — while the COVTL
-chain is staged on [TestPyPI](https://test.pypi.org), use the *safe
-scheme*: the three COVTL packages come from TestPyPI **with
-`--no-deps`** (TestPyPI also mirrors third-party projects, and a
-squatted or newer build there could otherwise shadow the real PyPI
-package during dependency resolution), then every external dependency
-resolves from the regular PyPI:
+**Production install (Python 3.9+), one command** — the whole chain is
+published on [PyPI](https://pypi.org) (since 2026-11-17, current chain
+console 3.1.15 / synth 1.2.7 / sandhi 0.1.2):
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate        # Windows (. .venv/bin/activate on Linux)
+
+pip install covtl==1.2.7      # the meta-package: synth + console + sandhi
+pip install matplotlib        # optional — video modes (polar/sagittal MP4)
+
+covtl-console
+```
+
+**Pre-release install from TestPyPI (Python 3.9+)** — only relevant
+while a FUTURE chain is staged on [TestPyPI](https://test.pypi.org)
+before its PyPI publication; use the *safe scheme*: the three COVTL
+packages come from TestPyPI **with `--no-deps`** (TestPyPI also mirrors
+third-party projects, and a squatted or newer build there could
+otherwise shadow the real PyPI package during dependency resolution),
+then every external dependency resolves from the regular PyPI:
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate        # Windows (. .venv/bin/activate on Linux)
 
 # 1) the COVTL chain from TestPyPI, no dependency resolution
+#    (example with the current production chain — substitute the staged
+#     versions when testing a future round)
 pip install --index-url https://test.pypi.org/simple/ --no-deps \
-    covtl-console==3.1.9 covtl-synth==1.2.1 covtl-sandhi==0.1.1
+    covtl-console==3.1.15 covtl-synth==1.2.7 covtl-sandhi==0.1.2
 
 # 2) external dependencies from the regular PyPI (the COVTL packages
 #    are already satisfied and are not re-downloaded)
-pip install --index-url https://pypi.org/simple/ covtl-console==3.1.9
+pip install --index-url https://pypi.org/simple/ covtl-console==3.1.15
 
 # 3) optional — video modes (polar/sagittal MP4) need matplotlib
 pip install --index-url https://pypi.org/simple/ matplotlib

@@ -44,12 +44,14 @@ RUN_SMOKE=1 bash rebuild.sh
 ```
 
 `rebuild.sh` enchaîne : venv neuf → phase 1 (dépendances réelles depuis PyPI)
-→ phase 2 (chaîne covtl depuis TestPyPI, versions épinglées) → `pip check` →
-correctif n°3 → build PyInstaller → (smoke optionnel) → emballage avec porte
-d'hygiène B2. La release régénérée écrase `releases/COVTL-Console-Linux-x64.zip`
-et `validation/SHA256SUMS.txt` est actualisé. Le freeze réel de chaque
-reconstruction est conservé dans `build/requirements-freeze-run.txt` pour
-comparaison avec `requirements-freeze.txt`.
+→ phase 2 (chaîne covtl depuis **PyPI production**, versions épinglées :
+covtl-console 3.1.15 / covtl-synth 1.2.7 / covtl-sandhi 0.1.2) →
+`pip check` → correctif n°3 → build PyInstaller → (smoke optionnel) →
+emballage avec porte d'hygiène B2. La release régénérée écrase
+`releases/COVTL-Console-Linux-x64.zip` et `validation/SHA256SUMS.txt` est
+actualisé. Le freeze réel de chaque reconstruction est conservé dans
+`build/requirements-freeze-run.txt` pour comparaison avec
+`requirements-freeze.txt`.
 
 ## Les trois correctifs embarqués dans la chaîne
 
@@ -74,11 +76,10 @@ comparaison avec `requirements-freeze.txt`.
 
 ```bash
 python3 -m venv .venv-build && .venv-build/bin/pip install --upgrade pip
-# Phase 1 — PyPI (TestPyPI héberge un parasite FASTAPI-1.0 qui casse la
-# résolution directe de covtl-console) :
+# Phase 1 — dépendances réelles depuis PyPI :
 .venv-build/bin/pip install -r build/requirements-build.txt
-# Phase 2 — chaîne covtl depuis TestPyPI :
-.venv-build/bin/pip install --index-url https://test.pypi.org/simple/ "covtl-console==3.1.4"
+# Phase 2 — chaîne covtl depuis PyPI production (pins courants) :
+.venv-build/bin/pip install "covtl-console==3.1.15"
 .venv-build/bin/pip check
 
 python3 build/patch-fix3-brokenprocesspool.py .venv-build
